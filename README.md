@@ -10,7 +10,7 @@ Pure Native Delphi dbExpress (DBX4) Driver for ODBC (Win32 & Win64)
 
 - **Driver Name**: `DbxOpenOdbc` (or `OpenOdbc`)
 - **Product Name**: Open DBX4 ODBC Driver Remastered
-- **Version**: `4.2612.1`
+- **Version**: `4.2612.2`
 - **Architecture**: 100% Pure Pascal Native DBX4 (`Data.DBXCommon`)
 - **Target OS**: Windows 32-bit (Win32) & 64-bit (Win64)
 - **Supported Delphi Versions**: RAD Studio XE2 to 12 Athens, 13+
@@ -509,6 +509,20 @@ end;
 ```
 
 A batch can partially succeed. Check `Succeeded` before committing and inspect `Statuses` and `Diagnostics` to identify failed parameter sets. Diagnostic `RowIndex` starts at 0 and is `-1` when the driver does not supply an index. `RowsAffected` can be zero or greater than the number of processed sets and is `-1` when unavailable. If the caller already has a transaction, execute the batch in that transaction and use the existing commit or rollback path. `TDBXCommandHelper` remains usable independently. [Full test example](tests/factory/ArrayDmlSmoke.dpr)
+
+#### Using `TSQLQuery` or `TSQLDataSet`
+
+Add `lib/sqlexpr/` to the search path and include `DbxOpenOdbcSqlExpr` in your `uses` clause alongside `DbxOpenOdbcCore`. The overloads use the component's open `TSQLConnection` and its current transaction. For `TSQLDataSet`, set `CommandType` to `ctQuery` and assign the SQL to `CommandText`.
+
+```delphi
+Query.SQL.Text := 'UPDATE dbo.Product SET PriceCents = :Price WHERE Id = :Id';
+Batch := ExecuteOdbcArray(Query, [
+  TOdbcArrayParameter.Int32([2990, 4500]),
+  TOdbcArrayParameter.Int32([101, 102])
+]);
+```
+
+With `ParamCheck=True`, Delphi parses named parameters into positional markers. Supply one array per marker, in SQL order, even when a name appears more than once. With `ParamCheck=False`, supply SQL with `?` markers. Check the returned batch result before committing. [Component integration test](tests/array_dml/SqlExprArrayDmlSmoke.dpr)
 
 ## 7. Troubleshooting & FAQ
 

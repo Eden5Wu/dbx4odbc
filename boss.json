@@ -1,7 +1,7 @@
 {
   "name": "dbx4odbc",
   "description": "Pure Native Delphi dbExpress (DBX4) Driver for ODBC",
-  "version": "4.2612.1",
+  "version": "4.2612.2",
   "homepage": "https://github.com/Eden5Wu/dbx4odbc",
   "license": "LGPL-2.1-or-later",
   "mainsrc": "source/",

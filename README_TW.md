@@ -10,7 +10,7 @@
 
 - **驅動名稱 (Driver Name)**：`DbxOpenOdbc`（或 `OpenOdbc`）
 - **產品名稱**：Open DBX4 ODBC Driver Remastered
-- **版本 (Version)**：`4.2612.1`
+- **版本 (Version)**：`4.2612.2`
 - **架構**：100% 純 Pascal 原生 DBX4 (`Data.DBXCommon`)
 - **支援平台**：Windows 32 位元 (Win32) 與 64 位元 (Win64)
 - **支援 Delphi 版本**：RAD Studio XE2 至 12 Athens、13+
@@ -508,6 +508,20 @@ end;
 ```
 
 一次執行可能部分成功。提交前檢查 `Succeeded`，失敗時可從 `Statuses` 和 `Diagnostics` 找出對應的參數組。診斷的 `RowIndex` 從 0 起算，`-1` 表示驅動沒有提供索引。`RowsAffected` 可能是 0 或大於處理組數，無法取得時為 `-1`。若呼叫端已有交易，批次會直接參與該交易，由原交易範圍負責提交或回滾。既有 `TDBXCommandHelper` 可以獨立使用。 [完整測試](tests/factory/ArrayDmlSmoke.dpr)
+
+#### 透過 `TSQLQuery` 或 `TSQLDataSet` 執行
+
+將 `lib/sqlexpr/` 加入搜尋路徑，並在 `uses` 引用 `DbxOpenOdbcSqlExpr` 和 `DbxOpenOdbcCore`。多載會使用元件已開啟的 `TSQLConnection` 和目前的交易。使用 `TSQLDataSet` 時，請將 `CommandType` 設為 `ctQuery`，並把 SQL 放入 `CommandText`。
+
+```delphi
+Query.SQL.Text := 'UPDATE dbo.Product SET PriceCents = :Price WHERE Id = :Id';
+Batch := ExecuteOdbcArray(Query, [
+  TOdbcArrayParameter.Int32([2990, 4500]),
+  TOdbcArrayParameter.Int32([101, 102])
+]);
+```
+
+`ParamCheck=True` 時，沿用 Delphi 的具名參數解析。按 SQL 中每個參數出現的順序傳入陣列，即使同名參數重複出現，每次都要傳入對應的陣列。`ParamCheck=False` 時，請直接使用帶 `?` 的 SQL。提交前請檢查批次回傳結果。[元件整合測試](tests/array_dml/SqlExprArrayDmlSmoke.dpr)
 
 ## 7. 常見問題與疑難排解 (FAQ)
 

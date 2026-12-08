@@ -20,6 +20,16 @@ Upstream Project & Legacy Credits (2001-2012):
  Change Log
 =================================================================================
 
+ Version 4.2612.2 (Array DML for dbExpress Components) [ Eden Wu ]
+---------------------------------------------------------------------------------
+ + Added opt-in ExecuteOdbcArray overloads for TSQLQuery and TSQLDataSet in
+   DbxOpenOdbcSqlExpr. Batches use the component's open TSQLConnection and its
+   existing transaction.
+ + Parameter arrays follow the order of SQL markers. When ParamCheck is enabled,
+   the Delphi parser converts named parameters to positional markers.
+ + Verified the component overloads and existing TDBXCommand API with SQL Server
+   ODBC Driver 17 on Win32 and Win64.
+
  Version 4.2612.1 (Native ODBC Array DML) [ Eden Wu ]
 ---------------------------------------------------------------------------------
  + Added the opt-in ExecuteOdbcArray API for parameterized INSERT, UPDATE, and

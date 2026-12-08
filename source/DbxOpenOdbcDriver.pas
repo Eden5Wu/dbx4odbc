@@ -1,6 +1,6 @@
 {
   Delphi open source DbExpress Native DBX4 Driver for ODBC
-  Version 4.2612.1
+  Version 4.2612.2
 
   Copyright (c) 2001-2012 Edward Benson, Vadim V. Lopushansky
   Copyright (c) 2019-2026 Eden Wu (Native DBX4 Refactoring)
@@ -41,7 +41,7 @@ uses
 const
   sDbxOpenOdbcDriverName = 'DbxOpenOdbc';
   sOpenOdbcAliasName     = 'OpenOdbc';
-  sDbxOpenOdbcVersion    = '4.2612.1 (DBX4 Remastered)';
+  sDbxOpenOdbcVersion    = '4.2612.2 (DBX4 Remastered)';
 
 type
   TDBXOpenOdbcConnectionNative = class;
@@ -264,7 +264,7 @@ function CreateOdbcForeignKeyColumnsMetadata(DBXContext: TDBXContext; Source: TD
 // Inspect Succeeded and Statuses before committing. Execution errors are
 // returned in the result; argument and statement setup errors raise exceptions.
 function ExecuteOdbcArray(ACommand: TDBXCommand;
-  const AParameters: array of TOdbcArrayParameter): TOdbcArrayResult;
+  const AParameters: array of TOdbcArrayParameter): TOdbcArrayResult; overload;
 
 implementation
 
