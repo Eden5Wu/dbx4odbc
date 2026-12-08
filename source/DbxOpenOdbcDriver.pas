@@ -258,6 +258,14 @@ function CreateOdbcForeignKeysMetadata(DBXContext: TDBXContext; Source: TDBXRead
 function CreateOdbcForeignKeyColumnsMetadata(DBXContext: TDBXContext; Source: TDBXReader;
   const ForeignKeyFilter: string = ''): TDBXReader;
 
+// Executes one input-only DML statement on the caller's connection (SQL Server ODBC 17).
+// ACommand.Text uses positional markers and must produce no result sets.
+// Supply one typed array per marker. The caller owns commit and rollback.
+// Inspect Succeeded and Statuses before committing. Execution errors are
+// returned in the result; argument and statement setup errors raise exceptions.
+function ExecuteOdbcArray(ACommand: TDBXCommand;
+  const AParameters: array of TOdbcArrayParameter): TOdbcArrayResult;
+
 implementation
 
 uses
@@ -3111,6 +3119,21 @@ begin
   end
   else
     Result := nil;
+end;
+
+function ExecuteOdbcArray(ACommand: TDBXCommand;
+  const AParameters: array of TOdbcArrayParameter): TOdbcArrayResult;
+var
+  Connection: TOdbcConnectionHandle;
+begin
+  if not (ACommand is TDBXOpenOdbcCommandNative) then
+    raise TDBXError.Create(TDBXErrorCodes.NotSupported, 'Array DML requires a dbx4odbc command');
+  if not SameText(ACommand.CommandType, TDBXCommandTypes.DbxSQL) then
+    raise TDBXError.Create(TDBXErrorCodes.NotSupported, 'Array DML requires a DBX SQL command');
+  Connection := TDBXOpenOdbcCommandNative(ACommand).FOdbcConnection.OdbcConn;
+  if Connection = nil then
+    raise TDBXError.Create(TDBXErrorCodes.InvalidOperation, 'Array DML requires an open connection');
+  Result := Connection.ExecuteArray(ACommand.Text, AParameters);
 end;
 
 procedure TDBXOpenOdbcCommandNative.DerivedExecuteUpdate;

@@ -471,6 +471,45 @@ end;
 
 ---
 
+### 6.4 Native ODBC Array DML
+
+`ExecuteOdbcArray` is an opt-in API for SQL Server ODBC Driver 17, verified on Win32 and Win64. It executes one parameterized `INSERT`, `UPDATE`, or `DELETE` on the command's DBX connection. Pass one typed array per positional marker, with the same length for each array. The supported column types are `Int32`, `BigInt`, `Unicode`, and `Decimal`. An optional Boolean array marks NULL values.
+
+```delphi
+uses
+  System.SysUtils, Data.DBXCommon, DbxOpenOdbcCore, DbxOpenOdbcDriver;
+
+procedure UpdatePrices(Conn: TDBXConnection);
+var
+  Cmd: TDBXCommand;
+  Tx: TDBXTransaction;
+  Batch: TOdbcArrayResult;
+begin
+  Cmd := Conn.CreateCommand;
+  try
+    Cmd.CommandType := TDBXCommandTypes.DbxSQL;
+    Cmd.Text := 'UPDATE dbo.Product SET PriceCents = ? WHERE Id = ?';
+    Tx := Conn.BeginTransaction(TDBXIsolations.ReadCommitted);
+    try
+      Batch := ExecuteOdbcArray(Cmd, [
+        TOdbcArrayParameter.Int32([2990, 4500]),
+        TOdbcArrayParameter.Int32([101, 102])
+      ]);
+      if not Batch.Succeeded or (Batch.RowsAffected <> 2) then
+        raise Exception.Create('Batch update did not complete');
+      Conn.CommitFreeAndNil(Tx);
+    finally
+      if Tx <> nil then
+        Conn.RollbackFreeAndNil(Tx);
+    end;
+  finally
+    Cmd.Free;
+  end;
+end;
+```
+
+A batch can partially succeed. Check `Succeeded` before committing and inspect `Statuses` and `Diagnostics` to identify failed parameter sets. Diagnostic `RowIndex` starts at 0 and is `-1` when the driver does not supply an index. `RowsAffected` can be zero or greater than the number of processed sets and is `-1` when unavailable. If the caller already has a transaction, execute the batch in that transaction and use the existing commit or rollback path. `TDBXCommandHelper` remains usable independently. [Full test example](tests/factory/ArrayDmlSmoke.dpr)
+
 ## 7. Troubleshooting & FAQ
 
 #### Q1: Why do my `CHAR` fields have trailing spaces?
