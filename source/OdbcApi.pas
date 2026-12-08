@@ -187,6 +187,19 @@ const
   SQL_PARAM_INPUT         = 1;
   SQL_PARAM_INPUT_OUTPUT  = 2;
   SQL_PARAM_OUTPUT        = 4;
+
+  SQL_ATTR_PARAM_BIND_TYPE       = 18;
+  SQL_ATTR_PARAM_STATUS_PTR      = 20;
+  SQL_ATTR_PARAMS_PROCESSED_PTR  = 21;
+  SQL_ATTR_PARAMSET_SIZE         = 22;
+  SQL_PARAM_ARRAY_ROW_COUNTS     = 153;
+  SQL_PARC_BATCH                 = 1;
+  SQL_PARAM_SUCCESS              = 0;
+  SQL_PARAM_DIAG_UNAVAILABLE     = 1;
+  SQL_PARAM_ERROR                = 5;
+  SQL_PARAM_SUCCESS_WITH_INFO    = 6;
+  SQL_PARAM_UNUSED               = 7;
+  SQL_DIAG_ROW_NUMBER            = -1248;
   SQL_RETURN_VALUE        = 5;
 
   // SQLGetInfo options
@@ -236,6 +249,9 @@ function SQLFreeStmt(StatementHandle: SqlHStmt; Option: SqlUSmallint): SqlReturn
 function SQLCloseCursor(StatementHandle: SqlHStmt): SqlReturn; stdcall; external odbc32_dll;
 function SQLSetStmtAttrW(StatementHandle: SqlHStmt; Attribute: SqlInteger;
   ValuePtr: SqlPointer; StringLength: SqlInteger): SqlReturn; stdcall; external odbc32_dll;
+function SQLGetStmtAttrW(StatementHandle: SqlHStmt; Attribute: SqlInteger;
+  ValuePtr: SqlPointer; BufferLength: SqlInteger;
+  StringLengthPtr: PSqlInteger): SqlReturn; stdcall; external odbc32_dll;
 function SQLBindCol(StatementHandle: SqlHStmt; ColumnNumber: SqlUSmallint;
   TargetType: SqlSmallint; TargetValuePtr: SqlPointer; BufferLength: TSqlLen;
   StrLen_or_Ind: PSqlLen): SqlReturn; stdcall; external odbc32_dll;
@@ -325,6 +341,9 @@ function SQLGetDiagRecW(HandleType: SqlSmallint; Handle: SqlHandle;
   RecNumber: SqlSmallint; SqlState: PWideChar; out NativeErrorPtr: SqlInteger;
   MessageText: PWideChar; BufferLength: SqlSmallint;
   out TextLengthPtr: SqlSmallint): SqlReturn; stdcall; external odbc32_dll;
+function SQLGetDiagFieldW(HandleType: SqlSmallint; Handle: SqlHandle;
+  RecNumber, DiagIdentifier: SqlSmallint; DiagInfoPtr: SqlPointer;
+  BufferLength: SqlSmallint; StringLengthPtr: PSqlSmallint): SqlReturn; stdcall; external odbc32_dll;
 function SQLDriversW(EnvironmentHandle: SqlHEnv; Direction: SqlUSmallint;
   DriverDescription: PWideChar; BufferLength1: SqlSmallint;
   out DescriptionLengthPtr: SqlSmallint; DriverAttributes: PWideChar;

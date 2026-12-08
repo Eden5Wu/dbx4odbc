@@ -470,6 +470,45 @@ end;
 
 ---
 
+### 6.4 原生 ODBC Array DML
+
+`ExecuteOdbcArray` 是選用入口，目前支援 SQL Server ODBC Driver 17（已驗證 Win32 與 Win64）。它以同一條 DBX 連線執行一條帶位置參數的 `INSERT`、`UPDATE` 或 `DELETE`。每個 `?` 對應一個型別化陣列，各陣列長度須相同。支援 `Int32`、`BigInt`、`Unicode`、`Decimal`，各欄可傳入布林陣列標記 NULL。
+
+```delphi
+uses
+  System.SysUtils, Data.DBXCommon, DbxOpenOdbcCore, DbxOpenOdbcDriver;
+
+procedure UpdatePrices(Conn: TDBXConnection);
+var
+  Cmd: TDBXCommand;
+  Tx: TDBXTransaction;
+  Batch: TOdbcArrayResult;
+begin
+  Cmd := Conn.CreateCommand;
+  try
+    Cmd.CommandType := TDBXCommandTypes.DbxSQL;
+    Cmd.Text := 'UPDATE dbo.Product SET PriceCents = ? WHERE Id = ?';
+    Tx := Conn.BeginTransaction(TDBXIsolations.ReadCommitted);
+    try
+      Batch := ExecuteOdbcArray(Cmd, [
+        TOdbcArrayParameter.Int32([2990, 4500]),
+        TOdbcArrayParameter.Int32([101, 102])
+      ]);
+      if not Batch.Succeeded or (Batch.RowsAffected <> 2) then
+        raise Exception.Create('批次更新未完成');
+      Conn.CommitFreeAndNil(Tx);
+    finally
+      if Tx <> nil then
+        Conn.RollbackFreeAndNil(Tx);
+    end;
+  finally
+    Cmd.Free;
+  end;
+end;
+```
+
+一次執行可能部分成功。提交前檢查 `Succeeded`，失敗時可從 `Statuses` 和 `Diagnostics` 找出對應的參數組。診斷的 `RowIndex` 從 0 起算，`-1` 表示驅動沒有提供索引。`RowsAffected` 可能是 0 或大於處理組數，無法取得時為 `-1`。若呼叫端已有交易，批次會直接參與該交易，由原交易範圍負責提交或回滾。既有 `TDBXCommandHelper` 可以獨立使用。 [完整測試](tests/factory/ArrayDmlSmoke.dpr)
+
 ## 7. 常見問題與疑難排解 (FAQ)
 
 #### Q1：為什麼查詢出來的 `CHAR` 欄位帶有許多尾隨空白？

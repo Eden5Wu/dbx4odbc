@@ -37,6 +37,46 @@ uses
   DbxOpenOdbcDialects;
 
 type
+  TOdbcArrayParameter = record
+  private
+    FCType, FSqlType, FScale: SqlSmallint;
+    FColumnSize: TSqlULen;
+    FStride: Integer;
+    FData: TBytes;
+    FIndicators: TArray<TSqlLen>;
+    procedure Initialize(ACType, ASqlType, AScale: SqlSmallint;
+      AColumnSize: TSqlULen; ACount, AStride: Integer; const ANulls: TArray<Boolean>);
+    procedure StoreText(AIndex: Integer; const AValue: string);
+  public
+    class function Int32(const AValues: array of Integer;
+      const ANulls: TArray<Boolean> = nil): TOdbcArrayParameter; static;
+    class function BigInt(const AValues: array of Int64;
+      const ANulls: TArray<Boolean> = nil): TOdbcArrayParameter; static;
+    class function Unicode(const AValues: array of string; AMaxChars: Integer;
+      const ANulls: TArray<Boolean> = nil): TOdbcArrayParameter; static;
+    class function Decimal(const AValues: array of TBcd; APrecision, AScale: Integer;
+      const ANulls: TArray<Boolean> = nil): TOdbcArrayParameter; static;
+  end;
+
+  TOdbcArrayStatus = (oasUnknown, oasSuccess, oasSuccessWithInfo,
+    oasError, oasUnused, oasDiagnosticsUnavailable);
+
+  TOdbcArrayDiagnostic = record
+    SqlState: string;
+    NativeError: SqlInteger;
+    MessageText: string;
+    RowIndex: Integer; // Zero-based input index, or -1 when unavailable.
+  end;
+
+  TOdbcArrayResult = record
+    ExecutionCompleted: Boolean; // Reached the end of the ODBC results.
+    ProcessedCount: Integer;      // Includes failed sets, or -1 if unknown.
+    RowsAffected: Int64;          // Total DML row count, or -1 if unknown.
+    Statuses: TArray<TOdbcArrayStatus>;
+    Diagnostics: TArray<TOdbcArrayDiagnostic>;
+    function Succeeded: Boolean;
+  end;
+
   EOdbcError = class(TDBXError)
   private
     FSqlState: string;
@@ -105,6 +145,8 @@ type
     procedure BeginTransaction(IsolationLevel: TDBXIsolation);
     procedure Commit;
     procedure Rollback;
+    function ExecuteArray(const ASql: string;
+      const AParameters: array of TOdbcArrayParameter): TOdbcArrayResult;
 
     property Env: TOdbcEnvHandle read FEnv;
     property HDbc: SqlHDbc read FHDbc;
@@ -356,6 +398,106 @@ function MapOdbcParamTypeToDbx(SqlType: SqlSmallint): TDBXType;
 function NormalizeOdbcTableTypes(const TableTypes: string): string;
 
 implementation
+
+uses
+  System.Generics.Collections;
+
+procedure TOdbcArrayParameter.Initialize(ACType, ASqlType, AScale: SqlSmallint;
+  AColumnSize: TSqlULen; ACount, AStride: Integer; const ANulls: TArray<Boolean>);
+var
+  I: Integer;
+begin
+  if (ANulls <> nil) and (Length(ANulls) <> ACount) then
+    raise EArgumentException.Create('The NULL flags must match the number of values');
+  if Int64(ACount) * AStride > High(Integer) then
+    raise EArgumentException.Create('The array parameter buffer is too large');
+  FCType := ACType;
+  FSqlType := ASqlType;
+  FScale := AScale;
+  FColumnSize := AColumnSize;
+  FStride := AStride;
+  SetLength(FData, ACount * AStride);
+  SetLength(FIndicators, ACount);
+  for I := 0 to ACount - 1 do
+    if (ANulls <> nil) and ANulls[I] then
+      FIndicators[I] := SQL_NULL_DATA
+    else
+      FIndicators[I] := AStride;
+end;
+
+procedure TOdbcArrayParameter.StoreText(AIndex: Integer; const AValue: string);
+var
+  Bytes: Integer;
+begin
+  if Length(AValue) >= FStride div SizeOf(Char) then
+    raise EArgumentException.CreateFmt('Value at index %d exceeds the parameter width', [AIndex]);
+  Bytes := Length(AValue) * SizeOf(Char);
+  if Bytes <> 0 then
+    Move(PChar(AValue)^, FData[AIndex * FStride], Bytes);
+  FIndicators[AIndex] := Bytes;
+end;
+
+class function TOdbcArrayParameter.Int32(const AValues: array of Integer;
+  const ANulls: TArray<Boolean>): TOdbcArrayParameter;
+begin
+  Result := Default(TOdbcArrayParameter);
+  Result.Initialize(SQL_C_SLONG, SQL_INTEGER, 0, 10, Length(AValues),
+    SizeOf(Integer), ANulls);
+  if Length(AValues) <> 0 then
+    Move(AValues[0], Result.FData[0], Length(Result.FData));
+end;
+
+class function TOdbcArrayParameter.BigInt(const AValues: array of Int64;
+  const ANulls: TArray<Boolean>): TOdbcArrayParameter;
+begin
+  Result := Default(TOdbcArrayParameter);
+  Result.Initialize(SQL_C_SBIGINT, SQL_BIGINT, 0, 19, Length(AValues),
+    SizeOf(Int64), ANulls);
+  if Length(AValues) <> 0 then
+    Move(AValues[0], Result.FData[0], Length(Result.FData));
+end;
+
+class function TOdbcArrayParameter.Unicode(const AValues: array of string;
+  AMaxChars: Integer; const ANulls: TArray<Boolean>): TOdbcArrayParameter;
+var
+  I: Integer;
+begin
+  if (AMaxChars < 1) or (AMaxChars > 4000) then
+    raise EArgumentOutOfRangeException.Create('Unicode parameter width must be between 1 and 4000');
+  Result := Default(TOdbcArrayParameter);
+  Result.Initialize(SQL_C_WCHAR, SQL_WVARCHAR, 0, AMaxChars, Length(AValues),
+    (AMaxChars + 1) * SizeOf(Char), ANulls);
+  for I := 0 to High(AValues) do
+    if Result.FIndicators[I] <> SQL_NULL_DATA then
+      Result.StoreText(I, AValues[I]);
+end;
+
+class function TOdbcArrayParameter.Decimal(const AValues: array of TBcd;
+  APrecision, AScale: Integer; const ANulls: TArray<Boolean>): TOdbcArrayParameter;
+var
+  I: Integer;
+begin
+  if (APrecision < 1) or (APrecision > 38) or (AScale < 0) or (AScale > APrecision) then
+    raise EArgumentOutOfRangeException.Create('Invalid SQL Server decimal precision or scale');
+  Result := Default(TOdbcArrayParameter);
+  Result.Initialize(SQL_C_WCHAR, SQL_DECIMAL, AScale, APrecision, Length(AValues),
+    (MaxFMTBcdFractionSize + 4) * SizeOf(Char), ANulls);
+  for I := 0 to High(AValues) do
+    if Result.FIndicators[I] <> SQL_NULL_DATA then
+      Result.StoreText(I, BcdToStr(AValues[I], TFormatSettings.Invariant));
+end;
+
+function TOdbcArrayResult.Succeeded: Boolean;
+var
+  Status: TOdbcArrayStatus;
+begin
+  if not ExecutionCompleted then
+    Exit(False);
+  for Status in Statuses do
+    if not (Status in [oasSuccess, oasSuccessWithInfo]) then
+      Exit(False);
+  Result := True;
+end;
 
 function MapOdbcParamTypeToDbx(SqlType: SqlSmallint): TDBXType;
 begin
@@ -921,6 +1063,166 @@ begin
     Ret := SQLSetConnectAttrW(FHDbc, SQL_ATTR_AUTOCOMMIT, SqlPointer(NativeInt(SQL_AUTOCOMMIT_ON)), 0);
     CheckError(Ret, 'SQLSetConnectAttrW(SQL_ATTR_AUTOCOMMIT_ON)');
     FInTransaction := False;
+  end;
+end;
+
+procedure CollectArrayDiagnostics(Stmt: SqlHStmt; SetCount: Integer;
+  Diagnostics: TList<TOdbcArrayDiagnostic>);
+var
+  RecNo, MsgLen: SqlSmallint;
+  State: array[0..5] of Char;
+  MessageBuf: array[0..1023] of Char;
+  RowNumber: TSqlLen;
+  Diagnostic: TOdbcArrayDiagnostic;
+begin
+  RecNo := 1;
+  while OdbcSucceeded(SQLGetDiagRecW(SQL_HANDLE_STMT, Stmt, RecNo, @State[0],
+    Diagnostic.NativeError, @MessageBuf[0], Length(MessageBuf), MsgLen)) do
+  begin
+    Diagnostic.SqlState := PChar(@State[0]);
+    Diagnostic.MessageText := PChar(@MessageBuf[0]);
+    Diagnostic.RowIndex := -1;
+    RowNumber := 0;
+    if OdbcSucceeded(SQLGetDiagFieldW(SQL_HANDLE_STMT, Stmt, RecNo, SQL_DIAG_ROW_NUMBER,
+      @RowNumber, 0, nil)) and (RowNumber > 0) and (RowNumber <= SetCount) then
+      Diagnostic.RowIndex := Integer(RowNumber) - 1;
+    Diagnostics.Add(Diagnostic);
+    if RecNo = High(SqlSmallint) then
+      Break;
+    Inc(RecNo);
+  end;
+end;
+
+function TOdbcConnectionHandle.ExecuteArray(const ASql: string;
+  const AParameters: array of TOdbcArrayParameter): TOdbcArrayResult;
+var
+  Stmt: SqlHStmt;
+  I, SetCount: Integer;
+  ParamCount, ColumnCount: SqlSmallint;
+  SupportedCounts: SqlUInteger;
+  ActualSize, Processed: TSqlULen;
+  RawStatuses: TArray<SqlUSmallint>;
+  Ret: SqlReturn;
+  RowCount: TSqlLen;
+  TotalRows: Int64;
+  RowsKnown: Boolean;
+  Diagnostics: TList<TOdbcArrayDiagnostic>;
+
+  procedure CheckStatement(ARet: SqlReturn; const AContext: string);
+  begin
+    if not OdbcSucceeded(ARet) then
+      RaiseOdbcDiagError(SQL_HANDLE_STMT, Stmt, ARet, AContext);
+  end;
+
+begin
+  if not FConnected then
+    raise TDBXError.Create(TDBXErrorCodes.InvalidOperation, 'Array DML requires an open connection');
+  if not SameText(ExtractFileName(FDriverName), 'msodbcsql17.dll') then
+    raise TDBXError.Create(TDBXErrorCodes.NotSupported, 'Array DML requires ODBC Driver 17 for SQL Server');
+  if (Trim(ASql) = '') or (Length(AParameters) = 0) then
+    raise EArgumentException.Create('Array DML requires SQL and at least one input parameter');
+  SetCount := Length(AParameters[0].FIndicators);
+  for I := 0 to High(AParameters) do
+    if (AParameters[I].FStride = 0) or (Length(AParameters[I].FIndicators) <> SetCount) then
+      raise EArgumentException.Create('Array DML requires typed columns of equal length');
+
+  Result := Default(TOdbcArrayResult);
+  if SetCount = 0 then
+  begin
+    Result.ExecutionCompleted := True;
+    Exit;
+  end;
+  Result.ProcessedCount := -1;
+  Result.RowsAffected := -1;
+  SupportedCounts := 0;
+  CheckError(SQLGetInfoW(FHDbc, SQL_PARAM_ARRAY_ROW_COUNTS, @SupportedCounts,
+    SizeOf(SupportedCounts), nil), 'SQLGetInfo(SQL_PARAM_ARRAY_ROW_COUNTS)');
+  if SupportedCounts <> SQL_PARC_BATCH then
+    raise TDBXError.Create(TDBXErrorCodes.NotSupported, 'The ODBC driver cannot report per-set DML status');
+
+  Diagnostics := TList<TOdbcArrayDiagnostic>.Create;
+  Stmt := SQL_NULL_HANDLE;
+  try
+    CheckError(SQLAllocHandle(SQL_HANDLE_STMT, FHDbc, Stmt), 'allocate array DML statement');
+    CheckStatement(SQLPrepareW(Stmt, PWideChar(ASql), SQL_NTS), 'prepare array DML');
+    CheckStatement(SQLNumParams(Stmt, @ParamCount), 'count array DML parameters');
+    if ParamCount <> Length(AParameters) then
+      raise EArgumentException.CreateFmt('Expected %d array parameters, got %d',
+        [ParamCount, Length(AParameters)]);
+    CheckStatement(SQLNumResultCols(Stmt, ColumnCount), 'describe array DML result');
+    if ColumnCount <> 0 then
+      raise TDBXError.Create(TDBXErrorCodes.NotSupported, 'Array DML requires SQL without result sets');
+
+    SetLength(RawStatuses, SetCount);
+    FillChar(RawStatuses[0], NativeInt(SetCount) * SizeOf(SqlUSmallint), $FF);
+    SetLength(Result.Statuses, SetCount);
+    Processed := High(TSqlULen);
+    CheckStatement(SQLSetStmtAttrW(Stmt, SQL_ATTR_PARAM_BIND_TYPE, Pointer(SQL_BIND_BY_COLUMN),
+      SQL_IS_UINTEGER), 'set column-wise parameter binding');
+    CheckStatement(SQLSetStmtAttrW(Stmt, SQL_ATTR_PARAMSET_SIZE, Pointer(NativeUInt(SetCount)),
+      SQL_IS_UINTEGER), 'set array parameter count');
+    ActualSize := 0;
+    CheckStatement(SQLGetStmtAttrW(Stmt, SQL_ATTR_PARAMSET_SIZE, @ActualSize, 0, nil),
+      'verify array parameter count');
+    if ActualSize <> TSqlULen(SetCount) then
+      raise TDBXError.Create(TDBXErrorCodes.NotSupported, 'The ODBC driver changed the requested array size');
+    CheckStatement(SQLSetStmtAttrW(Stmt, SQL_ATTR_PARAM_STATUS_PTR, @RawStatuses[0],
+      SQL_IS_POINTER), 'set array parameter statuses');
+    CheckStatement(SQLSetStmtAttrW(Stmt, SQL_ATTR_PARAMS_PROCESSED_PTR, @Processed,
+      SQL_IS_POINTER), 'set array processed count');
+    for I := 0 to High(AParameters) do
+      CheckStatement(SQLBindParameter(Stmt, I + 1, SQL_PARAM_INPUT,
+        AParameters[I].FCType, AParameters[I].FSqlType, AParameters[I].FColumnSize,
+        AParameters[I].FScale, @AParameters[I].FData[0], AParameters[I].FStride,
+        @AParameters[I].FIndicators[0]), Format('bind array parameter %d', [I + 1]));
+
+    TotalRows := 0;
+    RowsKnown := True;
+    Ret := SQLExecute(Stmt);
+    if OdbcSucceeded(Ret) and (Processed <= TSqlULen(SetCount)) then
+      Result.ProcessedCount := Integer(Processed)
+    else if (Ret = SQL_NO_DATA) and (SetCount = 1) and
+      (RawStatuses[0] = High(SqlUSmallint)) then
+    begin
+      // SQL Server reports a single searched DML with no matches as SQL_NO_DATA.
+      // The driver leaves the parameter status and processed-count buffers untouched.
+      Result.ProcessedCount := 1;
+      RawStatuses[0] := SQL_PARAM_SUCCESS;
+    end;
+    while Ret <> SQL_NO_DATA do
+    begin
+      if Ret <> SQL_SUCCESS then
+        CollectArrayDiagnostics(Stmt, SetCount, Diagnostics);
+      if not OdbcSucceeded(Ret) then
+        Break;
+      CheckStatement(SQLNumResultCols(Stmt, ColumnCount), 'inspect array DML result');
+      if ColumnCount <> 0 then
+        raise TDBXError.Create(TDBXErrorCodes.NotSupported, 'Array DML returned a result set');
+      if OdbcSucceeded(SQLRowCount(Stmt, RowCount)) and (RowCount >= 0) then
+        Inc(TotalRows, RowCount)
+      else
+        RowsKnown := False;
+      Ret := SQLMoreResults(Stmt);
+    end;
+    Result.ExecutionCompleted := Ret = SQL_NO_DATA;
+    if Result.ExecutionCompleted and RowsKnown then
+      Result.RowsAffected := TotalRows;
+    for I := 0 to SetCount - 1 do
+      case RawStatuses[I] of
+        SQL_PARAM_SUCCESS: Result.Statuses[I] := oasSuccess;
+        SQL_PARAM_SUCCESS_WITH_INFO: Result.Statuses[I] := oasSuccessWithInfo;
+        SQL_PARAM_ERROR: Result.Statuses[I] := oasError;
+        SQL_PARAM_UNUSED: Result.Statuses[I] := oasUnused;
+        SQL_PARAM_DIAG_UNAVAILABLE: Result.Statuses[I] := oasDiagnosticsUnavailable;
+      else
+        Result.Statuses[I] := oasUnknown;
+      end;
+    Result.Diagnostics := Diagnostics.ToArray;
+  finally
+    // Release the dedicated statement while its bound buffers are still alive.
+    if Stmt <> SQL_NULL_HANDLE then
+      SQLFreeHandle(SQL_HANDLE_STMT, Stmt);
+    Diagnostics.Free;
   end;
 end;
 
