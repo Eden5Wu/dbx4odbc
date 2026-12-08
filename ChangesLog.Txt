@@ -20,6 +20,18 @@ Upstream Project & Legacy Credits (2001-2012):
  Change Log
 =================================================================================
 
+ Version 4.2612.1 (Native ODBC Array DML) [ Eden Wu ]
+---------------------------------------------------------------------------------
+ + Added the opt-in ExecuteOdbcArray API for parameterized INSERT, UPDATE, and
+   DELETE with SQL Server ODBC Driver 17.
+ + Each batch uses a dedicated statement on the caller's DBX connection and
+   transaction. The API returns per-set status, diagnostics, and affected-row
+   counts when available. The caller controls commit and rollback.
+ + Verified on Win32 and Win64, including partial failure, rollback, scalar
+   command reuse, and Unicode, NULL, bigint, and decimal values.
+ + Added English and Traditional Chinese usage examples. Existing DBX class
+   helpers retain their current dependencies.
+
  Version 4.2611.9 (Connection Override, Code Consolidation & SemVer Alignment) [ Eden Wu ]
 ---------------------------------------------------------------------------------
  + Version Format Alignment (Boss / SemVer 2.0.0):
