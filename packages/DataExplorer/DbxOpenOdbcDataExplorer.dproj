@@ -54,6 +54,8 @@
     <DCCReference Include="..\..\source\OdbcApi.pas" />
     <DCCReference Include="..\..\source\DbxOpenOdbcCore.pas" />
     <DCCReference Include="..\..\source\DbxOpenOdbcDriver.pas" />
+    <DCCReference Include="..\..\lib\metadata\DbxOpenOdbcMetaDataReader.pas" />
+    <DCCReference Include="..\..\lib\metadata\DbxOpenOdbcMsSqlMetaData.pas" />
     <DCCReference Include="DbxOpenOdbcDataExplorerMetadata.pas" />
     <DCCReference Include="rtl.dcp" />
     <DCCReference Include="dbrtl.dcp" />

@@ -1,4 +1,4 @@
-{
+﻿{
   Delphi open source DbExpress Native DBX4 Driver for ODBC
   Version 4.2612.2
 
@@ -1598,7 +1598,12 @@ end;
 function TDBXOpenOdbcConnectionNative.GetProductName: string;
 begin
   if (FOdbcConn <> nil) and FOdbcConn.Connected then
-    Result := FOdbcConn.DbmsName
+  begin
+    if FOdbcConn.Dialect is TSqlServerDialect then
+      Result := 'DBX4ODBC.MSSQL'
+    else
+      Result := FOdbcConn.DbmsName;
+  end
   else
     Result := sDbxOpenOdbcDriverName;
 end;

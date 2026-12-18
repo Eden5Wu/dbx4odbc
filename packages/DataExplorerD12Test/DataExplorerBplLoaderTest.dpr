@@ -298,7 +298,7 @@ begin
     Writeln('');
     Writeln('----------------------------------------------------------------');
     Writeln('[LIFECYCLE & SAFETY NOTES]');
-    Writeln('  1. Dialect registration: ''Microsoft SQL Server'' was registered in');
+    Writeln('  1. Dialect registration: ''DBX4ODBC.MSSQL'' was registered in');
     Writeln('     TDBXMetaDataWriterFactory during LoadPackage.');
     Writeln('  2. Known Delphi RTL limitation: TDBXMetaDataWriterFactory.UnRegisterWriter');
     Writeln('     unregisters the class from TClassRegistry but does NOT remove the dialect');

@@ -1,4 +1,4 @@
-unit DbxOpenOdbcDataExplorerMetadata;
+ï»¿unit DbxOpenOdbcDataExplorerMetadata;
 
 interface
 
@@ -14,7 +14,7 @@ uses
   Data.DBXMetaDataCommandFactory;
 
 type
-  { ¦Û¦³ MetaDataReader¡GÂàµo GetCollection ¨ì¥»ÅX°Ê¬J¦³ªº DbxMetaData «ü¥O }
+  { è‡ªæœ‰ MetaDataReaderï¼šè½‰ç™¼ GetCollection åˆ°æœ¬é©…å‹•æ—¢æœ‰çš„ DbxMetaData æŒ‡ä»¤ }
   TDBXOpenOdbcMetaDataReader = class(TDBXBaseMetaDataReader)
   private
     function ExecuteMetadataCommand(const CommandStr, CollectionName: string;
@@ -46,7 +46,7 @@ type
       const Proc: string; const Parameter: string): TDBXTable; override;
   end;
 
-  { ¦Û¦³ MetaDataWriter¡G¨Ñ TDBXMetaDataWriterFactory ¹ê¨Ò¤Æ }
+  { è‡ªæœ‰ MetaDataWriterï¼šä¾› TDBXMetaDataWriterFactory å¯¦ä¾‹åŒ– }
   TDBXOpenOdbcMetaDataWriter = class(TDBXBaseMetaDataWriter)
   public
     procedure Open; override;
@@ -105,17 +105,17 @@ begin
           Inc(FetchedCount);
           MemTable.Insert;
 
-          // ¨Ì¥Ø¼ĞÄæ¦ì¦WºÙ¶i¦æ»y·N¹ï»ô¶ñ­È
+          // ä¾ç›®æ¨™æ¬„ä½åç¨±é€²è¡Œèªæ„å°é½Šå¡«å€¼
           for I := 0 to Length(TargetColumns) - 1 do
           begin
             ColName := TargetColumns[I].Name;
             SrcOrd := Reader.GetOrdinal(ColName);
 
-            // ­Y¥Ø¼Ğ¬O ViewName¡A¦ı¨Ó·½¬O TableName¡A¶i¦æ§O¦W¹ï»ô
+            // è‹¥ç›®æ¨™æ˜¯ ViewNameï¼Œä½†ä¾†æºæ˜¯ TableNameï¼Œé€²è¡Œåˆ¥åå°é½Š
             if (SrcOrd < 0) and SameText(ColName, 'ViewName') then
               SrcOrd := Reader.GetOrdinal('TableName');
 
-            // ­Y¨Ì¦WºÙ§ä¤£¨ì¡A¥BÄæ¦ì§Ç¸¹¦b¨Ó·½½d³ò¤º¡A«h«ö§Ç¸¹¹ï»ô
+            // è‹¥ä¾åç¨±æ‰¾ä¸åˆ°ï¼Œä¸”æ¬„ä½åºè™Ÿåœ¨ä¾†æºç¯„åœå…§ï¼Œå‰‡æŒ‰åºè™Ÿå°é½Š
             if (SrcOrd < 0) and (I < Reader.ColumnCount) then
               SrcOrd := I;
 
@@ -128,7 +128,7 @@ begin
         end;
 
         Writeln('  [DEBUG] Reader rows fetched: ', FetchedCount);
-        MemTable.First; // ­«³]´å¼Ğ¨ì²Ä 1 µ§
+        MemTable.First; // é‡è¨­æ¸¸æ¨™åˆ°ç¬¬ 1 ç­†
         Result := MemTable;
       finally
         Reader.Free;
@@ -156,7 +156,7 @@ var
   Cmd: string;
 begin
   Cmd := TDBXMetaDataCommands.GetTables;
-  // ¦pªG¦³«ü©w TableName¡A¤~±a¤J TableName
+  // å¦‚æœæœ‰æŒ‡å®š TableNameï¼Œæ‰å¸¶å…¥ TableName
   if TableName <> '' then
     Cmd := Cmd + ' ' + TableName;
 
@@ -172,7 +172,7 @@ begin
   if View <> '' then
     Cmd := Cmd + ' ' + View;
 
-  // ¨Ï¥Î CreateViewsColumns¡A©x¤è©w¸qªºÄæ¦ì¬° CatalogName, SchemaName, ViewName, ViewDefinition
+  // ä½¿ç”¨ CreateViewsColumnsï¼Œå®˜æ–¹å®šç¾©çš„æ¬„ä½ç‚º CatalogName, SchemaName, ViewName, ViewDefinition
   Result := ExecuteMetadataCommand(Cmd,
     TDBXMetaDataCollectionName.Views, TDBXMetaDataCollectionColumns.CreateViewsColumns);
 end;
@@ -284,10 +284,10 @@ begin
 end;
 
 initialization
-  // ¶È¦b¦¹ EXE ¦æµ{¤º¦V¤u¼tµù¥U Microsoft SQL Server ¤è¨¥
-  TDBXMetaDataWriterFactory.RegisterWriter('Microsoft SQL Server', TDBXOpenOdbcMetaDataWriter);
+  // åƒ…åœ¨æ­¤ EXE è¡Œç¨‹å…§å‘å·¥å» è¨»å†Š DBX4ODBC.MSSQL æ–¹è¨€
+  TDBXMetaDataWriterFactory.RegisterWriter('DBX4ODBC.MSSQL', TDBXOpenOdbcMetaDataWriter);
 
 finalization
-  TDBXMetaDataWriterFactory.UnRegisterWriter('Microsoft SQL Server', TDBXOpenOdbcMetaDataWriter);
+  TDBXMetaDataWriterFactory.UnRegisterWriter('DBX4ODBC.MSSQL', TDBXOpenOdbcMetaDataWriter);
 
 end.

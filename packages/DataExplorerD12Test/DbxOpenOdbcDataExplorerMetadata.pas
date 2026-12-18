@@ -1,4 +1,4 @@
-unit DbxOpenOdbcDataExplorerMetadata;
+﻿unit DbxOpenOdbcDataExplorerMetadata;
 
 interface
 
@@ -14,7 +14,7 @@ uses
   Data.DBXMetaDataCommandFactory;
 
 type
-  { �ۦ� MetaDataReader�G��o GetCollection �쥻�X�ʬJ���� DbxMetaData ���O }
+  { 自有 MetaDataReader：轉發 GetCollection 到本驅動既有的 DbxMetaData 指令 }
   TDBXOpenOdbcMetaDataReader = class(TDBXBaseMetaDataReader)
   private
     function ExecuteMetadataCommand(const CommandStr, CollectionName: string;
@@ -46,7 +46,7 @@ type
       const Proc: string; const Parameter: string): TDBXTable; override;
   end;
 
-  { �ۦ� MetaDataWriter�G�� TDBXMetaDataWriterFactory ��Ҥ� }
+  { 自有 MetaDataWriter：供 TDBXMetaDataWriterFactory 實例化 }
   TDBXOpenOdbcMetaDataWriter = class(TDBXBaseMetaDataWriter)
   public
     procedure Open; override;
@@ -105,17 +105,17 @@ begin
           Inc(FetchedCount);
           MemTable.Insert;
 
-          // �̥ؼ����W�ٶi��y�N������
+          // 依目標欄位名稱進行語意對齊填值
           for I := 0 to Length(TargetColumns) - 1 do
           begin
             ColName := TargetColumns[I].Name;
             SrcOrd := Reader.GetOrdinal(ColName);
 
-            // �Y�ؼЬO ViewName�A���ӷ��O TableName�A�i��O�W���
+            // 若目標是 ViewName，但來源是 TableName，進行別名對齊
             if (SrcOrd < 0) and SameText(ColName, 'ViewName') then
               SrcOrd := Reader.GetOrdinal('TableName');
 
-            // �Y�̦W�٧䤣��A�B���Ǹ��b�ӷ��d�򤺡A�h���Ǹ����
+            // 若依名稱找不到，且欄位序號在來源範圍內，則按序號對齊
             if (SrcOrd < 0) and (I < Reader.ColumnCount) then
               SrcOrd := I;
 
@@ -128,7 +128,7 @@ begin
         end;
 
         Writeln('  [DEBUG] Reader rows fetched: ', FetchedCount);
-        MemTable.First; // ���]��Ш�� 1 ��
+        MemTable.First; // 重設游標到第 1 筆
         Result := MemTable;
       finally
         Reader.Free;
@@ -156,7 +156,7 @@ var
   Cmd: string;
 begin
   Cmd := TDBXMetaDataCommands.GetTables;
-  // �p�G�����w TableName�A�~�a�J TableName
+  // 如果有指定 TableName，才帶入 TableName
   if TableName <> '' then
     Cmd := Cmd + ' ' + TableName;
 
@@ -172,7 +172,7 @@ begin
   if View <> '' then
     Cmd := Cmd + ' ' + View;
 
-  // �ϥ� CreateViewsColumns�A�x��w�q����쬰 CatalogName, SchemaName, ViewName, ViewDefinition
+  // 使用 CreateViewsColumns，官方定義的欄位為 CatalogName, SchemaName, ViewName, ViewDefinition
   Result := ExecuteMetadataCommand(Cmd,
     TDBXMetaDataCollectionName.Views, TDBXMetaDataCollectionColumns.CreateViewsColumns);
 end;
@@ -284,10 +284,10 @@ begin
 end;
 
 initialization
-  // �Ȧb�� EXE ��{���V�u�t���U Microsoft SQL Server �訥
-  TDBXMetaDataWriterFactory.RegisterWriter('Microsoft SQL Server', TDBXOpenOdbcMetaDataWriter);
+  // 僅在此 EXE 行程內向工廠註冊 DBX4ODBC.MSSQL 方言
+  TDBXMetaDataWriterFactory.RegisterWriter('DBX4ODBC.MSSQL', TDBXOpenOdbcMetaDataWriter);
 
 finalization
-  TDBXMetaDataWriterFactory.UnRegisterWriter('Microsoft SQL Server', TDBXOpenOdbcMetaDataWriter);
+  TDBXMetaDataWriterFactory.UnRegisterWriter('DBX4ODBC.MSSQL', TDBXOpenOdbcMetaDataWriter);
 
 end.

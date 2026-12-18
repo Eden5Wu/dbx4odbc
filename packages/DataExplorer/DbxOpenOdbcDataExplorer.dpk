@@ -18,6 +18,8 @@ contains
   DbxOpenOdbcDialects in '..\..\source\DbxOpenOdbcDialects.pas',
   DbxOpenOdbcCore in '..\..\source\DbxOpenOdbcCore.pas',
   DbxOpenOdbcDriver in '..\..\source\DbxOpenOdbcDriver.pas',
+  DbxOpenOdbcMetaDataReader in '..\..\lib\metadata\DbxOpenOdbcMetaDataReader.pas',
+  DbxOpenOdbcMsSqlMetaData in '..\..\lib\metadata\DbxOpenOdbcMsSqlMetaData.pas',
   DbxOpenOdbcDataExplorerMetadata in 'DbxOpenOdbcDataExplorerMetadata.pas';
 
 end.
