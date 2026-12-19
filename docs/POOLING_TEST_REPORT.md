@@ -5,7 +5,7 @@
 - **Environment**: Windows 11 x64, Embarcadero RAD Studio 11.3 (Delphi Win32 & Win64 Compiler 35.0)
 - **Database Environments**:
   - Remote SQL Server instances: `127.0.0.1` (`ERP_MASTER`), `127.0.0.1` (`ERP_ARCHIVE`, `ERP_BRANCH`) — `ODBC Driver 17 for SQL Server` (`msodbcsql17.dll`)
-  - Local Sandbox (`D:\D\aisandbox`): PostgreSQL 17.6 (`localhost:5433`), MariaDB 10.6.17 (`localhost:3307`), Firebird 5.0.4 Embedded (`FirebirdODBC.dll`)
+  - Local Sandbox: PostgreSQL 17.6 (`localhost:5433`), MariaDB 10.6.17 (`localhost:3307`), Firebird 5.0.4 Embedded (`FirebirdODBC.dll`)
 - **Branches**:
   - `feat/odbc-dm-pooling`: Approved integration branch (Windows ODBC Driver Manager native pooling)
   - `exp/odbc-dm-pooling`: Side-by-side experimental prototype & benchmark branch (`TestOdbcVsCustomPooling.dpr`)
@@ -86,3 +86,20 @@ Because `TOdbcEnvHandle.Create(True)` sets `SQLSetEnvAttr(SQL_NULL_HANDLE, SQL_A
 > 2. **MariaDB / MySQL (`myodbc8w.dll` 8.0.36) — Full Support (PASS)**: MySQL Connector/ODBC 8.0 issues the wire-protocol `COM_RESET_CONNECTION` (`mysql_reset_connection()`) when `odbc32.dll` reuses a pooled connection. Verified on the same reused physical connection (`CONNECTION_ID() = 45`): raw SQL `START TRANSACTION` is rolled back (`0` rows), `TEMPORARY TABLE` is dropped, `@user_var` is reset to `NULL`, `@@autocommit` is restored to `1`, and `@@tx_isolation` is restored to `REPEATABLE-READ`.
 > 3. **PostgreSQL (`psqlodbc35w.dll` 17.00) — Physical Reuse & DBX Txn Only; No Automatic Session Reset (PARTIAL / FAIL)**: `psqlodbc35w.dll` does **not** issue `DISCARD ALL` when `odbc32.dll` reuses a pooled connection (`pg_backend_pid() = 16088`). While `TSQLConnection.BeginTransaction` rollback and transaction isolation restoration (`read committed`) pass, raw SQL `BEGIN;` transactions (opened outside DBX transaction APIs), `CREATE TEMP TABLE`, and `SET statement_timeout` persist across pooled sessions.
 > 4. **Firebird (`FirebirdODBC.dll` 3.0/3.5) — Physical Reuse & DBX Txn Only; No Automatic Session Reset (PARTIAL / FAIL)**: `FirebirdODBC.dll` does **not** issue `ALTER SESSION RESET` when `odbc32.dll` reuses a pooled attachment (`CURRENT_CONNECTION = 220`). While DBX uncommitted transaction rollback and transaction isolation (`MON$ISOLATION_MODE = 4`) pass, attachment-scoped GTT rows (`ON COMMIT PRESERVE ROWS`) and `RDB$SET_CONTEXT('USER_SESSION', ...)` variables persist across pooled sessions.
+
+---
+
+## 3. SQL Server Win64 TCP Short-Connection Benchmark
+
+All configurations used Delphi 11 Win64, the same local SQL Server Express TCP endpoint, the same SQL Server login, and the same read-only query. After 20 warm-up cycles, each configuration ran five rounds of 1,000 sequential cycles. Each cycle opened a connection, queried one row, and closed the connection. The dbx4odbc and Devart Direct configurations alternated rounds. The two official DBXMSSQL configurations alternated in a separate run under the same conditions.
+
+| Driver | Connection pool | Median time per 1,000 cycles | Physical connections across 20 warm-up cycles |
+|---|---|---:|---:|
+| dbx4odbc (ODBC Driver 17) | Windows ODBC Pool | **432.184 ms** | 1 |
+| Devart Direct | Patched DBXPool | 765.456 ms | 1 |
+| Official DBXMSSQL (SQL Server Native Client 11) | Patched DBXPool | 1,055.144 ms | 1 |
+| Official DBXMSSQL (SQL Server Native Client 11) | No DBXPool | 2,412.848 ms | 20 |
+
+Physical connections were counted using SQL Server's `connection_id`. Patched DBXPool reduced the median time for official DBXMSSQL by 56.3%. dbx4odbc with Windows ODBC Pool had the lowest median time for this workload. The table measures each complete configuration, including connection validation and session reset where enabled.
+
+DBXPool repair article ([Traditional Chinese](https://grandruru.blogspot.com/2026/12/dbxpool-bugs.html) | [English](https://grandruru.blogspot.com/2026/12/fixing-delphis-ancient-dbxpool-bugs.html))
