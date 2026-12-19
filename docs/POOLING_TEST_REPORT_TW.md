@@ -168,8 +168,8 @@
 | 驅動 | 連線池 | 每 1,000 次操作耗時中位數 | 暖機 20 次的實體連線數 |
 |---|---|---:|---:|
 | dbx4odbc（ODBC Driver 17） | Windows ODBC Pool | **432.184 ms** | 1 |
-| Devart Direct | ERP 修補版 DBXPool | 765.456 ms | 1 |
-| 官方 DBXMSSQL（SQL Server Native Client 11） | ERP 修補版 DBXPool | 1,055.144 ms | 1 |
+| Devart Direct | 修補版 DBXPool | 765.456 ms | 1 |
+| 官方 DBXMSSQL（SQL Server Native Client 11） | 修補版 DBXPool | 1,055.144 ms | 1 |
 | 官方 DBXMSSQL（SQL Server Native Client 11） | 無 DBXPool | 2,412.848 ms | 20 |
 
 實體連線數以 SQL Server 的 `connection_id` 判定。官方 DBXMSSQL 加上修補版 DBXPool 後耗時減少 56.3%。在這次短連線測試中，dbx4odbc + ODBC Pool 的整體耗時最低。表格呈現各配置的整體耗時，已啟用的探活與重置成本也計入。
