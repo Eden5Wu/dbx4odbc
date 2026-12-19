@@ -4,7 +4,7 @@
 - **測試環境**：Windows 11 x64, Embarcadero RAD Studio 11.3 (Delphi Win32 & Win64 Compiler 35.0)
 - **資料庫環境**：
   - 遠端 SQL Server 實體機：`127.0.0.1` (`ERP_MASTER`), `127.0.0.1` (`ERP_ARCHIVE`, `ERP_BRANCH`) — `ODBC Driver 17 for SQL Server` (`msodbcsql17.dll`)
-  - 本地沙盒：`D:\D\aisandbox` — PostgreSQL 17.6 (`localhost:5433`), MariaDB 10.6.17 (`localhost:3307`), Firebird 5.0.4 Embedded (`FirebirdODBC.dll`)
+  - 本地沙盒：PostgreSQL 17.6 (`localhost:5433`), MariaDB 10.6.17 (`localhost:3307`), Firebird 5.0.4 Embedded (`FirebirdODBC.dll`)
 - **相關分支**：
   - `feat/odbc-dm-pooling`：最終核准整合分支（採用 Windows ODBC Driver Manager 原生連線池）
   - `exp/odbc-dm-pooling`：雙軌對照實驗與基準評測分支 (`TestOdbcVsCustomPooling.dpr`)
@@ -158,3 +158,20 @@
 2. **ODBC 驅動層連線池預設亦為關閉**：微軟 ODBC Driver Manager 全域連線池預設為 `SQL_CP_OFF`，FireDAC 內核預設並未呼叫 `SQLSetEnvAttr` 啟用它。
 3. **2026 年度 Benchmark 為何極快？** 在 [`docs/benchmarks/delphi-data-access-benchmark-2026_TW.md`](benchmarks/delphi-data-access-benchmark-2026_TW.md) 中，測試採「持久長連線 (Long-Lived Connection)」，排除了 TCP/TLS 握手與登入認證延遲。
 4. **無狀態架構下的質變**：在 SOAP、DataSnap、WebService 等每個請求皆執行 `Connect -> Query -> Disconnect` 的短連線情境中，啟用 `dbx4odbc` 的 `Pooling=True`（Windows ODBC Driver Manager 原生池）可直接將單次循環從 `17.967 ms` 壓低至 **`3.221 ms`（提速 5.6 倍）**，16 執行緒吞吐量高達 **572.3 QPS**！
+
+---
+
+## 4. SQL Server Win64 TCP 短連線補充實測
+
+各組使用 Delphi 11 Win64、同一本機 SQL Server Express TCP 端點、相同的 SQL Server 登入與唯讀查詢。每組先暖機 20 次，再量測 5 輪，每輪依序執行 1,000 次「開啟連線 → 查詢一筆 → 關閉連線」。dbx4odbc 與 Devart Direct 互相交替測試，官方 DBXMSSQL 的有池與無池組以相同條件另行交替測試。
+
+| 驅動 | 連線池 | 每 1,000 次操作耗時中位數 | 暖機 20 次的實體連線數 |
+|---|---|---:|---:|
+| dbx4odbc（ODBC Driver 17） | Windows ODBC Pool | **432.184 ms** | 1 |
+| Devart Direct | ERP 修補版 DBXPool | 765.456 ms | 1 |
+| 官方 DBXMSSQL（SQL Server Native Client 11） | ERP 修補版 DBXPool | 1,055.144 ms | 1 |
+| 官方 DBXMSSQL（SQL Server Native Client 11） | 無 DBXPool | 2,412.848 ms | 20 |
+
+實體連線數以 SQL Server 的 `connection_id` 判定。官方 DBXMSSQL 加上修補版 DBXPool 後耗時減少 56.3%。在這次短連線測試中，dbx4odbc + ODBC Pool 的整體耗時最低。表格呈現各配置的整體耗時，已啟用的探活與重置成本也計入。
+
+DBXPool 修復文章（[中文版](https://grandruru.blogspot.com/2026/12/dbxpool-bugs.html)｜[English](https://grandruru.blogspot.com/2026/12/fixing-delphis-ancient-dbxpool-bugs.html)）
