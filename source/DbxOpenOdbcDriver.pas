@@ -1,4 +1,4 @@
-﻿{
+{
   Delphi open source DbExpress Native DBX4 Driver for ODBC
   Version 4.2612.2
 
@@ -1216,16 +1216,19 @@ var
   function EnsureValidSqlDriver(const AStr: string): string;
   var
     Tokens: TArray<string>;
-    Token, S, Key, Val, ResolvedDrv: string;
+    Token, S, Key, Val, ResolvedDrv, EffectiveSqlDrv: string;
     P: Integer;
     Rebuilt: TStringBuilder;
-    Replaced: Boolean;
+    Replaced, HasMars, IsSqlServerDrv: Boolean;
   begin
     Result := AStr;
     if Pos('DRIVER=', UpperCase(AStr)) = 0 then
       Exit;
 
     Replaced := False;
+    HasMars := False;
+    IsSqlServerDrv := False;
+    EffectiveSqlDrv := '';
     Tokens := AStr.Split([';']);
     Rebuilt := TStringBuilder.Create;
     try
@@ -1238,14 +1241,20 @@ var
         begin
           Key := UpperCase(Trim(Copy(S, 1, P - 1)));
           Val := Trim(Copy(S, P + 1, MaxInt));
-          if (Key = 'DRIVER') and ((Pos('SQL SERVER', UpperCase(Val)) > 0) or (Pos('SQL NATIVE CLIENT', UpperCase(Val)) > 0)) then
+          if Key = 'MARS_CONNECTION' then
+            HasMars := True
+          else if (Key = 'DRIVER') and ((Pos('SQL SERVER', UpperCase(Val)) > 0) or (Pos('SQL NATIVE CLIENT', UpperCase(Val)) > 0)) then
           begin
+            IsSqlServerDrv := True;
             if not GetOdbcEnv.IsDriverInstalled(Val) then
             begin
               ResolvedDrv := GetOdbcEnv.ResolveSqlServerDriver(Val);
               S := 'DRIVER={' + ResolvedDrv + '}';
+              EffectiveSqlDrv := ResolvedDrv;
               Replaced := True;
-            end;
+            end
+            else
+              EffectiveSqlDrv := Trim(StringReplace(StringReplace(Val, '{', '', [rfReplaceAll]), '}', '', [rfReplaceAll]));
           end;
         end;
         if Rebuilt.Length > 0 then Rebuilt.Append(';');
@@ -1259,6 +1268,14 @@ var
         begin
           Result := Result + 'TrustServerCertificate=yes;';
         end;
+      end;
+      // Auto-enable MARS for explicit modern SQL Server drivers when not already specified
+      // (legacy sqlsrv32.dll / Driver={SQL Server} does not support MARS).
+      if IsSqlServerDrv and (not HasMars) and (not SameText(EffectiveSqlDrv, 'SQL Server')) then
+      begin
+        if (Result <> '') and (Result[Length(Result)] <> ';') then
+          Result := Result + ';';
+        Result := Result + 'MARS_Connection=yes;';
       end;
     finally
       Rebuilt.Free;
