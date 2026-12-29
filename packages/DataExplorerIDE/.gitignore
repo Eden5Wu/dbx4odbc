@@ -1,0 +1,13 @@
+bin/
+build/
+*.dcu
+*.dcp
+*.bpl
+*.rsm
+*.map
+*.drc
+*.identcache
+*.stat
+*.tmp
+*.~*
+*.local
