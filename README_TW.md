@@ -13,7 +13,7 @@
 - **版本 (Version)**：`4.2612.3`
 - **架構**：100% 純 Pascal 原生 DBX4 (`Data.DBXCommon`)
 - **支援平台**：Windows 32 位元 (Win32) 與 64 位元 (Win64)
-- **支援 Delphi 版本**：RAD Studio XE2 至 12 Athens、13+
+- **支援 Delphi 版本**：RAD Studio XE 至 12 Athens、13+
 - **原始專案與作者**：[Open DbExpress (SourceForge)](http://sourceforge.net/projects/open-dbexpress/) by Edward Benson, Vadim V. Lopushansky (2001-2012)
 - **重構與現代化**：Eden Wu (2019-2026) — Native DBX4 純 Pascal 架構重構
 - **授權協議**：GNU Lesser General Public License (LGPL) 2.1 or later

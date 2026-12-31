@@ -1,4 +1,4 @@
-unit DbxOpenOdbcDialects;
+﻿unit DbxOpenOdbcDialects;
 
 {===============================================================================
  Open DBX4 ODBC Driver Remastered (dbx4odbc)
@@ -14,11 +14,17 @@ unit DbxOpenOdbcDialects;
 interface
 
 uses
+  {$IF CompilerVersion >= 23.0}
   System.SysUtils,
   System.Classes,
   Data.DB,
   Data.DBXCommon,
-  Data.DBXPlatform,
+  Data.DBXPlatform,{$ELSE}
+  SysUtils,
+  Classes,
+  DB,
+  DBXCommon,
+  DBXPlatform,{$IFEND}
   OdbcApi;
 
 type
@@ -143,8 +149,11 @@ type
 implementation
 
 uses
+  {$IF CompilerVersion >= 23.0}
   Data.FmtBcd,
-  Data.SqlTimSt;
+  Data.SqlTimSt;{$ELSE}
+  FmtBcd,
+  SqlTimSt;{$IFEND}
 
 { TOdbcDialect }
 

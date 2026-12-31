@@ -13,7 +13,7 @@ Pure Native Delphi dbExpress (DBX4) Driver for ODBC (Win32 & Win64)
 - **Version**: `4.2612.3`
 - **Architecture**: 100% Pure Pascal Native DBX4 (`Data.DBXCommon`)
 - **Target OS**: Windows 32-bit (Win32) & 64-bit (Win64)
-- **Supported Delphi Versions**: RAD Studio XE2 to 12 Athens, 13+
+- **Supported Delphi Versions**: RAD Studio XE to 12 Athens, 13+
 - **Original Project & Authors**: [Open DbExpress (SourceForge)](http://sourceforge.net/projects/open-dbexpress/) by Edward Benson, Vadim V. Lopushansky (2001-2012)
 - **Remastered By**: Eden Wu (2019-2026) — Native DBX4 Architecture Refactoring
 - **License**: GNU Lesser General Public License (LGPL) 2.1 or later

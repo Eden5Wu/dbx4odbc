@@ -1,4 +1,4 @@
-{
+﻿{
   Open DBX4 ODBC Driver Remastered (dbx4odbc)
   Optional SQL Server Metadata Reader & DDL Writer ('DBX4ODBC.MSSQL')
 
@@ -10,6 +10,7 @@ unit DbxOpenOdbcMsSqlMetaData;
 interface
 
 uses
+  {$IF CompilerVersion >= 23.0}
   System.SysUtils,
   Data.DBXCommon,
   Data.DBXCommonTable,
@@ -17,7 +18,15 @@ uses
   Data.DBXMetaDataReader,
   Data.DBXMetaDataWriter,
   Data.DBXMetaDataWriterFactory,
-  Data.DBXPlatform,
+  Data.DBXPlatform,{$ELSE}
+  SysUtils,
+  DBXCommon,
+  DBXCommonTable,
+  DBXMetaDataNames,
+  DBXMetaDataReader,
+  DBXMetaDataWriter,
+  DBXMetaDataWriterFactory,
+  DBXPlatform,{$IFEND}
   DbxOpenOdbcMetaDataReader;
 
 const
@@ -37,7 +46,7 @@ type
 
   TDBXOpenOdbcMsSqlMetaDataWriter = class(TDBXOpenOdbcBaseMetaDataWriter)
   protected
-    procedure MakeSqlDropSecondaryIndex(const Buffer: TStringBuilder;
+    procedure MakeSqlDropSecondaryIndex(const Buffer: {$IF CompilerVersion >= 23.0}TStringBuilder{$ELSE}TDBXStringBuffer{$IFEND};
       const Index: TDBXTableRow); override;
     function GetSqlAutoIncrementKeyword: string; override;
     function GetSqlAutoIncrementInserts: string; override;
@@ -131,7 +140,7 @@ begin
 end;
 
 procedure TDBXOpenOdbcMsSqlMetaDataWriter.MakeSqlDropSecondaryIndex(
-  const Buffer: TStringBuilder; const Index: TDBXTableRow);
+  const Buffer: {$IF CompilerVersion >= 23.0}TStringBuilder{$ELSE}TDBXStringBuffer{$IFEND}; const Index: TDBXTableRow);
 var
   Version: string;
   Original: TDBXTableRow;

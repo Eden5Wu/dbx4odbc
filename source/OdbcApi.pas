@@ -1,9 +1,9 @@
-unit OdbcApi;
+﻿unit OdbcApi;
 
 interface
 
 uses
-  Winapi.Windows;
+  {$IF CompilerVersion >= 23.0}Winapi.Windows{$ELSE}Windows{$IFEND};
 
 type
   SqlHandle = Pointer;

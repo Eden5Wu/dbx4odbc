@@ -1,4 +1,4 @@
-{
+﻿{
   Delphi open source DbExpress Native DBX4 Driver for ODBC
   Version 4.2612.3
 
@@ -26,13 +26,21 @@ unit DbxOpenOdbcCore;
 interface
 
 uses
+  {$IF CompilerVersion >= 23.0}
   Winapi.Windows,
   System.SysUtils,
   System.Classes,
   Data.FmtBcd,
   Data.SqlTimSt,
   Data.DBXPlatform,
-  Data.DBXCommon,
+  Data.DBXCommon,{$ELSE}
+  Windows,
+  SysUtils,
+  Classes,
+  FmtBcd,
+  SqlTimSt,
+  DBXPlatform,
+  DBXCommon,{$IFEND}
   OdbcApi,
   DbxOpenOdbcDialects;
 
@@ -49,13 +57,13 @@ type
     procedure StoreText(AIndex: Integer; const AValue: string);
   public
     class function Int32(const AValues: array of Integer;
-      const ANulls: TArray<Boolean> = nil): TOdbcArrayParameter; static;
+      const ANulls: TArray<Boolean>{$IF CompilerVersion >= 23.0} = nil{$IFEND}): TOdbcArrayParameter; static;
     class function BigInt(const AValues: array of Int64;
-      const ANulls: TArray<Boolean> = nil): TOdbcArrayParameter; static;
+      const ANulls: TArray<Boolean>{$IF CompilerVersion >= 23.0} = nil{$IFEND}): TOdbcArrayParameter; static;
     class function Unicode(const AValues: array of string; AMaxChars: Integer;
-      const ANulls: TArray<Boolean> = nil): TOdbcArrayParameter; static;
+      const ANulls: TArray<Boolean>{$IF CompilerVersion >= 23.0} = nil{$IFEND}): TOdbcArrayParameter; static;
     class function Decimal(const AValues: array of TBcd; APrecision, AScale: Integer;
-      const ANulls: TArray<Boolean> = nil): TOdbcArrayParameter; static;
+      const ANulls: TArray<Boolean>{$IF CompilerVersion >= 23.0} = nil{$IFEND}): TOdbcArrayParameter; static;
   end;
 
   TOdbcArrayStatus = (oasUnknown, oasSuccess, oasSuccessWithInfo,
@@ -400,7 +408,76 @@ function NormalizeOdbcTableTypes(const TableTypes: string): string;
 implementation
 
 uses
-  System.Generics.Collections;
+  {$IF CompilerVersion >= 23.0}System.Generics.Collections{$ELSE}Generics.Collections{$IFEND};
+
+function InvariantFormatSettingsXE: TFormatSettings;
+begin
+{$IF CompilerVersion >= 23.0}
+  Result := TFormatSettings.Invariant;
+{$ELSE}
+  Result := TFormatSettings.Create('en-US');
+  Result.DecimalSeparator := '.';
+  Result.ThousandSeparator := ',';
+  Result.DateSeparator := '-';
+  Result.TimeSeparator := ':';
+  Result.ShortDateFormat := 'yyyy-mm-dd';
+  Result.ShortTimeFormat := 'hh:nn:ss';
+  Result.LongTimeFormat := 'hh:nn:ss';
+{$IFEND}
+end;
+
+function SplitCharsXE(const S: string; const Seps: array of Char;
+  ExcludeEmpty: Boolean): TArray<string>;
+var
+  I, StartIdx, Count: Integer;
+  IsSep: Boolean;
+  J: Integer;
+  Part: string;
+begin
+  SetLength(Result, 0);
+  Count := 0;
+  StartIdx := 1;
+  for I := 1 to Length(S) do
+  begin
+    IsSep := False;
+    for J := 0 to High(Seps) do
+      if S[I] = Seps[J] then
+      begin
+        IsSep := True;
+        Break;
+      end;
+    if IsSep then
+    begin
+      Part := Copy(S, StartIdx, I - StartIdx);
+      if (not ExcludeEmpty) or (Part <> '') then
+      begin
+        SetLength(Result, Count + 1);
+        Result[Count] := Part;
+        Inc(Count);
+      end;
+      StartIdx := I + 1;
+    end;
+  end;
+  Part := Copy(S, StartIdx, Length(S) - StartIdx + 1);
+  if (not ExcludeEmpty) or (Part <> '') then
+  begin
+    SetLength(Result, Count + 1);
+    Result[Count] := Part;
+  end;
+end;
+
+function JoinStringsXE(const Sep: string; const Parts: TStrings): string;
+var
+  I: Integer;
+begin
+  Result := '';
+  for I := 0 to Parts.Count - 1 do
+  begin
+    if I > 0 then
+      Result := Result + Sep;
+    Result := Result + Parts[I];
+  end;
+end;
 
 procedure TOdbcArrayParameter.Initialize(ACType, ASqlType, AScale: SqlSmallint;
   AColumnSize: TSqlULen; ACount, AStride: Integer; const ANulls: TArray<Boolean>);
@@ -484,7 +561,7 @@ begin
     (MaxFMTBcdFractionSize + 4) * SizeOf(Char), ANulls);
   for I := 0 to High(AValues) do
     if Result.FIndicators[I] <> SQL_NULL_DATA then
-      Result.StoreText(I, BcdToStr(AValues[I], TFormatSettings.Invariant));
+      Result.StoreText(I, BcdToStr(AValues[I], InvariantFormatSettingsXE));
 end;
 
 function TOdbcArrayResult.Succeeded: Boolean;
@@ -2758,7 +2835,7 @@ begin
           Cell.StrVal := Trim(Cell.StrVal);
           if Cell.StrVal <> '' then
           begin
-            Fmt := TFormatSettings.Invariant;
+            Fmt := InvariantFormatSettingsXE;
             S := StringReplace(Cell.StrVal, ',', '.', [rfReplaceAll]);
             if not TryStrToBcd(S, Cell.BcdVal, Fmt) then
               Cell.BcdVal := DoubleToBcd(StrToFloatDef(S, 0, Fmt));
@@ -3007,7 +3084,7 @@ begin
         else
         begin
           GetWideString(ColNo, S, IsNull);
-          Value := StrToFloatDef(Trim(S), 0.0, TFormatSettings.Invariant);
+          Value := StrToFloatDef(Trim(S), 0.0, InvariantFormatSettingsXE);
         end;
       end;
     end;
@@ -3022,7 +3099,7 @@ begin
     else if FColumns[Idx].DBXDataType = TDBXDataTypes.BcdType then
       Value := BcdToDouble(FRowCells[Idx].BcdVal)
     else if FColumns[Idx].DBXDataType in [TDBXDataTypes.WideStringType, TDBXDataTypes.AnsiStringType] then
-      Value := StrToFloatDef(Trim(FRowCells[Idx].StrVal), 0.0, TFormatSettings.Invariant)
+      Value := StrToFloatDef(Trim(FRowCells[Idx].StrVal), 0.0, InvariantFormatSettingsXE)
     else
       Value := FRowCells[Idx].IntVal;
   end;
@@ -3050,7 +3127,7 @@ begin
     end;
   end;
   GetDouble(ColNo, DblVal, IsNull);
-  Value := Single(DblVal);
+  Value := DblVal;
 end;
 
 procedure TOdbcStatementHandle.GetBoolean(ColNo: SqlUSmallint; out Value: LongBool; out IsNull: LongBool);
@@ -3410,8 +3487,8 @@ begin
   if not IsNull then
   begin
     if MaxLen <= 0 then
-      MaxLen := S.Length
-    else if S.Length > MaxLen then
+      MaxLen := Length(S)
+    else if Length(S) > MaxLen then
       S := Copy(S, 1, MaxLen);
     TDBXPlatform.CopyWideStringToBuilder(S, MaxLen + 1, WideStringBuilder);
   end;
@@ -3628,7 +3705,7 @@ begin
     S := Trim(S);
     if S <> '' then
     begin
-      Fmt := TFormatSettings.Invariant;
+      Fmt := InvariantFormatSettingsXE;
       S := StringReplace(S, ',', '.', [rfReplaceAll]);
       if not TryStrToBcd(S, Value, Fmt) then
         Value := DoubleToBcd(StrToFloatDef(S, 0, Fmt));
@@ -4222,7 +4299,7 @@ begin
     IsNull := True
   else
   begin
-    Value := Single(FValues[Idx].AsDouble);
+    Value := FValues[Idx].AsDouble;
     IsNull := False;
   end;
 end;
@@ -4496,7 +4573,7 @@ begin
           Text := Format('%.2d:%.2d:%.2d.%.3d', [V.AsInt64 div 3600000,
             (V.AsInt64 div 60000) mod 60, (V.AsInt64 div 1000) mod 60, V.AsInt64 mod 1000]);
         TDBXDataTypes.BcdType:
-          if not V.IsNull then Text := BcdToStr(V.AsBcd, TFormatSettings.Invariant);
+          if not V.IsNull then Text := BcdToStr(V.AsBcd, InvariantFormatSettingsXE);
         TDBXDataTypes.TimeStampOffsetType:
           if not V.IsNull then
           begin
@@ -4645,7 +4722,7 @@ begin
         V.AsString := Copy(string(FBoundParams[I].WideStrVal), 1, Count);
         V.AsAnsiString := AnsiString(V.AsString);
         if Param.DataType = TDBXDataTypes.BcdType then
-          V.AsBcd := StrToBcd(V.AsString, TFormatSettings.Invariant);
+          V.AsBcd := StrToBcd(V.AsString, InvariantFormatSettingsXE);
         if Param.DataType = TDBXDataTypes.TimeStampOffsetType then
           V.AsTimeStampOffset := OdbcTimestampOffsetText(V.AsString);
         if Param.DataType = TDBXDataTypes.TimeType then
@@ -4786,7 +4863,7 @@ begin
   Clean := StringReplace(Clean, '"', '', [rfReplaceAll]);
   Clean := StringReplace(Clean, 'SYSTEM TABLE', 'SYSTEMTABLE', [rfReplaceAll]);
   Clean := StringReplace(Clean, 'SYSTEM VIEW', 'SYSTEMVIEW', [rfReplaceAll]);
-  Tokens := Clean.Split([';', ',', ' ', #9], TStringSplitOptions.ExcludeEmpty);
+  Tokens := SplitCharsXE(Clean, [';', ',', ' ', #9], True);
   Names := TStringList.Create;
   try
     for Token in Tokens do
@@ -4800,7 +4877,7 @@ begin
       if Names.IndexOf(Name) < 0 then Names.Add(Name);
       if (Token = 'SYNONYM') and (Names.IndexOf('ALIAS') < 0) then Names.Add('ALIAS');
     end;
-    Result := string.Join(',', Names.ToStringArray);
+    Result := JoinStringsXE(',', Names);
   finally
     Names.Free;
   end;

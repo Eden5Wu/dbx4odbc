@@ -1,4 +1,4 @@
-{
+﻿{
   Open DBX4 ODBC Driver Remastered (dbx4odbc)
   Optional Runtime & Design-Time Metadata Reader / Base Writer
 
@@ -10,6 +10,7 @@ unit DbxOpenOdbcMetaDataReader;
 interface
 
 uses
+  {$IF CompilerVersion >= 23.0}
   System.SysUtils,
   System.Classes,
   Data.DBXCommon,
@@ -17,7 +18,15 @@ uses
   Data.DBXMetaDataNames,
   Data.DBXMetaDataReader,
   Data.DBXMetaDataWriter,
-  Data.DBXMetaDataCommandFactory;
+  Data.DBXMetaDataCommandFactory;{$ELSE}
+  SysUtils,
+  Classes,
+  DBXCommon,
+  DBXCommonTable,
+  DBXMetaDataNames,
+  DBXMetaDataReader,
+  DBXMetaDataWriter,
+  DBXMetaDataCommandFactory;{$IFEND}
 
 type
   { Shared Metadata Reader: dispatches DbxMetaData commands via TDBXConnection }
@@ -26,8 +35,8 @@ type
     function ExecuteMetadataCommand(const CommandStr, CollectionName: string;
       const TargetColumns: TDBXValueTypeArray): TDBXTable;
   protected
-    function AreCatalogsSupported: Boolean; override;
-    function AreSchemasSupported: Boolean; override;
+    function AreCatalogsSupported: Boolean; {$IF CompilerVersion >= 23.0}override;{$IFEND}
+    function AreSchemasSupported: Boolean; {$IF CompilerVersion >= 23.0}override;{$IFEND}
     function GetSqlIdentifierQuoteChar: string; override;
     function GetSqlIdentifierQuotePrefix: string; override;
     function GetSqlIdentifierQuoteSuffix: string; override;
@@ -69,7 +78,12 @@ type
 implementation
 
 uses
-  Data.DBXDBReaders;
+  {$IF CompilerVersion >= 23.0}Data.DBXDBReaders{$ELSE}DBXDBReaders{$IFEND};
+
+{$IF CompilerVersion < 23.0}
+type
+  TDBXDataExpressProviderContextAccess = class(TDBXDataExpressProviderContext);
+{$IFEND}
 
 { TDBXOpenOdbcBaseMetaDataWriter }
 
@@ -132,7 +146,11 @@ begin
   if Context = nil then
     Exit;
 
+  {$IF CompilerVersion >= 23.0}
   Conn := TDBXDataExpressProviderContext(Context).Connection;
+  {$ELSE}
+  Conn := TDBXDataExpressProviderContextAccess(Context).FConnection;
+  {$IFEND}
   if Conn = nil then
     Exit;
 

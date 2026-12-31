@@ -25,6 +25,7 @@ unit DbxOpenOdbcDriver;
 interface
 
 uses
+  {$IF CompilerVersion >= 23.0}
   Winapi.Windows,
   System.SysUtils,
   System.Classes,
@@ -33,7 +34,16 @@ uses
   Data.SqlTimSt,
   Data.DBXCommon,
   Data.DBXPlatform,
-  Data.DBXClassRegistry,
+  Data.DBXClassRegistry,{$ELSE}
+  Windows,
+  SysUtils,
+  Classes,
+  DBCommonTypes,
+  FmtBcd,
+  SqlTimSt,
+  DBXCommon,
+  DBXPlatform,
+  {$IF CompilerVersion >= 23.0}Data.DBXClassRegistry{$ELSE}ClassRegistry{$IFEND},{$IFEND}
   OdbcApi,
   DbxOpenOdbcCore,
   DbxOpenOdbcDialects;
@@ -269,9 +279,66 @@ function ExecuteOdbcArray(ACommand: TDBXCommand;
 implementation
 
 uses
+  {$IF CompilerVersion >= 23.0}
   Data.DBXCommonTable,
   Data.DBXDBReaders,
-  Data.DBXMetaDataReader;
+  Data.DBXMetaDataReader;{$ELSE}
+  DBXCommonTable,
+  DBXDBReaders,
+  DBXMetaDataReader;{$IFEND}
+
+function SplitCharsDrvXE(const S: string; const Seps: array of Char;
+  ExcludeEmpty: Boolean): TArray<string>;
+var
+  I, StartIdx, Count, J: Integer;
+  IsSep: Boolean;
+  Part: string;
+begin
+  SetLength(Result, 0);
+  Count := 0;
+  StartIdx := 1;
+  for I := 1 to Length(S) do
+  begin
+    IsSep := False;
+    for J := 0 to High(Seps) do
+      if S[I] = Seps[J] then
+      begin
+        IsSep := True;
+        Break;
+      end;
+    if IsSep then
+    begin
+      Part := Copy(S, StartIdx, I - StartIdx);
+      if (not ExcludeEmpty) or (Part <> '') then
+      begin
+        SetLength(Result, Count + 1);
+        Result[Count] := Part;
+        Inc(Count);
+      end;
+      StartIdx := I + 1;
+    end;
+  end;
+  Part := Copy(S, StartIdx, Length(S) - StartIdx + 1);
+  if (not ExcludeEmpty) or (Part <> '') then
+  begin
+    SetLength(Result, Count + 1);
+    Result[Count] := Part;
+  end;
+end;
+
+function JoinRangeXE(const Sep: string; const Arr: TArray<string>;
+  StartIdx, Count: Integer): string;
+var
+  I: Integer;
+begin
+  Result := '';
+  for I := StartIdx to StartIdx + Count - 1 do
+  begin
+    if I > StartIdx then
+      Result := Result + Sep;
+    Result := Result + Arr[I];
+  end;
+end;
 
 type
   // TSQLDataSet also requires byte access to materialized metadata values.
@@ -479,7 +546,7 @@ var
 begin
   GetWideString(DbxValue, S, IsNull);
   if not IsNull then
-    TDBXPlatform.CopyWideStringToBuilder(S, S.Length + 1, WideStringBuilder);
+    TDBXPlatform.CopyWideStringToBuilder(S, Length(S) + 1, WideStringBuilder);
 end;
 
 procedure TDBXOpenOdbcDatabaseMetaRow.GetInt32(DbxValue: TDBXInt32Value;
@@ -547,9 +614,9 @@ begin
   AddCol(9,  TDBXMetaDatabaseColumnNames.SupportsUpperCaseIdentifiers, TDBXDataTypes.BooleanType, SizeOf(WordBool));
   AddCol(10, TDBXMetaDatabaseColumnNames.SupportsSPReturnCode, TDBXDataTypes.BooleanType, SizeOf(WordBool));
   AddCol(11, TDBXMetaDatabaseColumnNames.SupportsParameterMetadata, TDBXDataTypes.BooleanType, SizeOf(WordBool));
-  AddCol(12, TDBXMetaDatabaseColumnNames.SupportsCatalogFunctions, TDBXDataTypes.BooleanType, SizeOf(WordBool));
-  AddCol(13, TDBXMetaDatabaseColumnNames.SupportsCatalogs, TDBXDataTypes.BooleanType, SizeOf(WordBool));
-  AddCol(14, TDBXMetaDatabaseColumnNames.SupportsSchemas, TDBXDataTypes.BooleanType, SizeOf(WordBool));
+  AddCol(12, {$IF CompilerVersion >= 23.0}TDBXMetaDatabaseColumnNames.SupportsCatalogFunctions{$ELSE}'SupportsCatalogFunctions'{$IFEND}, TDBXDataTypes.BooleanType, SizeOf(WordBool));
+  AddCol(13, {$IF CompilerVersion >= 23.0}TDBXMetaDatabaseColumnNames.SupportsCatalogs{$ELSE}'SupportsCatalogs'{$IFEND}, TDBXDataTypes.BooleanType, SizeOf(WordBool));
+  AddCol(14, {$IF CompilerVersion >= 23.0}TDBXMetaDatabaseColumnNames.SupportsSchemas{$ELSE}'SupportsSchemas'{$IFEND}, TDBXDataTypes.BooleanType, SizeOf(WordBool));
   SetValues(Vals);
 end;
 
@@ -758,7 +825,7 @@ var
   begin
     if AStr = '' then
       Exit;
-    Tokens := AStr.Split([';']);
+    Tokens := SplitCharsDrvXE(AStr, [';'], False);
     for Token in Tokens do
     begin
       S := Trim(Token);
@@ -824,7 +891,7 @@ var
     Size: DWORD;
   begin
     Size := Length(Buffer);
-    if Winapi.Windows.GetComputerName(@Buffer[0], Size) then
+    if {$IF CompilerVersion >= 23.0}Winapi.Windows{$ELSE}Windows{$IFEND}.GetComputerName(@Buffer[0], Size) then
       SetString(Result, Buffer, Size)
     else
       Result := '';
@@ -876,7 +943,7 @@ begin
     HasExplicitProtocol := False;
     DriverVal := '';
 
-    Tokens := AConnStr.Split([';']);
+    Tokens := SplitCharsDrvXE(AConnStr, [';'], False);
 
     // Pass 1: detect Driver and analyze Server / Data Source parameter
     for Token in Tokens do
@@ -1071,7 +1138,7 @@ var
        (Pos(';POOL', UpperCase(';' + Result)) > 0) or
        (Pos(';ODBCPOOL', UpperCase(';' + Result)) > 0) then
     begin
-      Tokens := Result.Split([';']);
+      Tokens := SplitCharsDrvXE(Result, [';'], False);
       CleanParts := TStringBuilder.Create;
       try
         for Token in Tokens do
@@ -1124,7 +1191,7 @@ var
     OtherParts: TStringBuilder;
   begin
     IntegratedSec := False;
-    Tokens := AStr.Split([';']);
+    Tokens := SplitCharsDrvXE(AStr, [';'], False);
     OtherParts := TStringBuilder.Create;
     try
       for Token in Tokens do
@@ -1229,7 +1296,7 @@ var
     HasMars := False;
     IsSqlServerDrv := False;
     EffectiveSqlDrv := '';
-    Tokens := AStr.Split([';']);
+    Tokens := SplitCharsDrvXE(AStr, [';'], False);
     Rebuilt := TStringBuilder.Create;
     try
       for Token in Tokens do
@@ -2195,7 +2262,7 @@ begin
     end
     else
     begin
-      for Name in NormalizeOdbcTableTypes(Types).Split([','], TStringSplitOptions.ExcludeEmpty) do
+      for Name in SplitCharsDrvXE(NormalizeOdbcTableTypes(Types), [','], True) do
       begin
         Value := Name;
         if Name = 'TABLE' then Value := 'Table'
@@ -3006,7 +3073,7 @@ begin
       ProcedureTypes := '';
       if Length(Tokens) > 1 then Identifier := Tokens[1];
       if Length(Tokens) > 2 then
-        ProcedureTypes := string.Join(' ', Copy(Tokens, 2, Length(Tokens)-2));
+        ProcedureTypes := JoinRangeXE(' ', Tokens, 2, Length(Tokens)-2);
       if SameText(CmdName, TDBXMetaDataCommands.GetProcedures) then
         Exit(CreateProceduresMetaDataReader(Identifier, ProcedureTypes));
       Exit(CreateProcedureParametersMetaDataReader(Identifier));
@@ -3042,7 +3109,7 @@ begin
       ProcedureTypes := '';
       if Length(Tokens) > 1 then Identifier := Tokens[1];
       if Length(Tokens) > 2 then
-        ProcedureTypes := string.Join(' ', Copy(Tokens, 2, Length(Tokens)-2));
+        ProcedureTypes := JoinRangeXE(' ', Tokens, 2, Length(Tokens)-2);
       Exit(CreateTablesMetaDataReader(Identifier, ProcedureTypes, CmdName));
     end;
 
@@ -3080,7 +3147,7 @@ begin
       ProcedureTypes := '';
       if Length(Tokens) > 1 then Identifier := Tokens[1];
       if Length(Tokens) > 2 then
-        ProcedureTypes := string.Join(' ', Copy(Tokens, 2, Length(Tokens)-2));
+        ProcedureTypes := JoinRangeXE(' ', Tokens, 2, Length(Tokens)-2);
       Exit(CreateIndexColumnsMetaDataReader(Identifier, ProcedureTypes));
     end;
 
@@ -3097,7 +3164,7 @@ begin
       ProcedureTypes := '';
       if Length(Tokens) > 1 then Identifier := Tokens[1];
       if Length(Tokens) > 2 then
-        ProcedureTypes := string.Join(' ', Copy(Tokens, 2, Length(Tokens)-2));
+        ProcedureTypes := JoinRangeXE(' ', Tokens, 2, Length(Tokens)-2);
       Exit(CreateForeignKeyColumnsMetaDataReader(Identifier, ProcedureTypes));
     end;
 

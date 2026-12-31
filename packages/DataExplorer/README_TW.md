@@ -26,6 +26,10 @@ packages/DataExplorer/
 各資料庫共用此驅動 BPL，由 `ConnectionString` 選擇已安裝的 ODBC 驅動。
 
 目錄與工程採通用設計；**目前已在 Delphi 12 Athens（Win32）完成實際 IDE Data Explorer 連線、中繼資料架構讀取與資料表瀏覽之完整實測驗證**。
+
+> **為什麼不支援 Delphi 2007–XE 的內建 Data Explorer？**  
+> 在 Delphi 2007～XE 裡，IDE 內建的 **Data Explorer** 視窗其實是用 **.NET** 寫的（不是原生 Win32）。你點開連線時，它會用 .NET 的 `System.Reflection.Assembly.Load(...)` 去載入驅動套件；但 `DbxOpenOdbcDataExplorer*.bpl` 是**純 Win32 的 BPL**（沒有另外包 .NET 的 `DriverAssemblyLoader` DLL），.NET 看不懂 Win32 BPL，就會直接噴 `FileLoadException (HRESULT: 0x80131040)`。  
+> **但這完全不影響寫程式**——在 Form / DataModule 上拉 `TSQLConnection`（設計期或執行期）走的是原生 Win32，在 Delphi XE 一樣可以正常連線使用。
 由於 RAD Studio IDE（`bds.exe`）本身為 32 位元 Windows 程式，**Data Explorer 設計時期套件定調一律採用 Win32（32 位元）處理**；作業系統請確保安裝對應之 32 位元 ODBC 驅動程式（可透過 `C:\Windows\SysWOW64\odbcad32.exe` 設定與確認）。下方版本表為各版本 RAD Studio 官方 Package Suffix 對照表；`Install.bat` 與 `Install.ps1` 會自動從登錄檔偵測當前環境並精確匹配對應後綴進行建置與註冊。
 
 
