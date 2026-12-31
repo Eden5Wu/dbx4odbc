@@ -29,9 +29,9 @@ driver BPL; `ConnectionString` selects the installed ODBC driver.
 
 The directory and project are shared across versions. **Real-world IDE Data Explorer live connection, metadata schema inspection, and table browsing have been fully verified on Delphi 12 Athens (Win32).**
 
-> **Why Delphi 2007–XE Data Explorer is NOT supported**  
-> In Delphi 2007 through XE, the built-in **Data Explorer** panel is a **.NET plugin**, not a native Win32 window. When you expand a connection in it, it calls `System.Reflection.Assembly.Load(...)` to load the driver loader. Because `DbxOpenOdbcDataExplorer*.bpl` is a pure Win32 Pascal package (no .NET `DriverAssemblyLoader` DLL), .NET fails to load it with `FileLoadException (HRESULT: 0x80131040)`.  
-> **Your app and Win32 `TSQLConnection` are NOT affected** — dropping `TSQLConnection` on a Form/DataModule (or connecting at runtime) works normally on Delphi XE.
+> **Why Delphi 2007–XE2 Data Explorer is NOT supported**  
+> In Delphi 2007 through XE2, the built-in **Data Explorer** panel is a **.NET plugin**, not a native Win32 window. When you expand a connection in it, it calls `System.Reflection.Assembly.Load(...)` to load the driver loader. Because `DbxOpenOdbcDataExplorer*.bpl` is a pure Win32 Pascal package (no .NET `DriverAssemblyLoader` DLL), .NET fails to load it with `FileLoadException (HRESULT: 0x80131040)`.  
+> **Your app and Win32 `TSQLConnection` are NOT affected** — dropping `TSQLConnection` on a Form/DataModule (or connecting at runtime) works normally on Delphi XE/XE2.
 Because the RAD Studio IDE (`bds.exe`) itself is a 32-bit Windows process, **the Data Explorer design-time package is explicitly designated for Win32 (32-bit) operation**. Ensure matching 32-bit ODBC drivers are installed on the system (configured via `C:\Windows\SysWOW64\odbcad32.exe`). The table below lists official RAD Studio package suffixes; `Install.bat` and `Install.ps1` automatically detect the environment from the registry and compile/register the matching BPL without manual configuration.  
 
 
